@@ -41,7 +41,11 @@ VEHICLES = {
     "truck/horse_cart_barrels": ("LIQUID",),
     "tram/double_horse": ("PASSENGERS", "UNIVERSAL"),
 }
-FILES = (GUI, *(f"content/vehicle/{key}.zip" for key in VEHICLES))
+LEGACY_FILES = (GUI, *(f"content/vehicle/{key}.zip" for key in VEHICLES))
+PRIVATE_COACHES = ("coach_01", "coach_02", "coach_03")
+FILES = LEGACY_FILES + tuple(
+    f"content/vehicle/car/{name}.zip" for name in PRIVATE_COACHES
+)
 
 
 def require(condition, message):
@@ -258,6 +262,22 @@ def vehicle(src, cargo, carrier):
         "Unexpected starter vehicle type",
     )
 
+    return earlier_availability(src)
+
+
+def private_coach(src):
+    """Validate a horse-drawn private car before enabling early traffic."""
+    require(
+        re.search(r"\bcar\s*=\s*\{", src)
+        and re.search(r"\bspawnWeight\s*=\s*1\s*,", src)
+        and '"horse_grp"' in src,
+        "Unexpected private coach model",
+    )
+    return earlier_availability(src, expected_year=1900)
+
+
+def earlier_availability(src, expected_year=None):
+    """Move a single verified availability window back to 1850."""
     pattern = (
         r"availability\s*=\s*\{\s*yearFrom\s*=\s*(\d{4})\s*,"
         r"\s*yearTo\s*=\s*(\d+)"
@@ -268,6 +288,9 @@ def vehicle(src, cargo, carrier):
     m = matches[0]
     start, end = map(int, m.groups())
     require(1850 < start <= 1910 and end > start, "Unexpected vehicle years")
+
+    if expected_year is not None:
+        require(start == expected_year, "Unexpected introduction year")
 
     left, right = m.span(1)
     return src[:left] + "1850" + src[right:]
@@ -296,6 +319,14 @@ def prepare(base, tmp):
 
         patch_archive(dst, edits)
         print(f"Verified {key} from 1850 ({', '.join(cargo_types)})")
+
+    # SimPersonSystem needs a private car even before players buy vehicles.
+    for name in PRIVATE_COACHES:
+        src = base / "content/vehicle/car" / f"{name}.zip"
+        dst = tmp / src.name
+        shutil.copy2(src, dst)
+        patch_archive(dst, {f"{name}/{name}.mdl": private_coach})
+        print(f"Verified private traffic coach {name} from 1850.")
 
 
 def ensure_closed():
@@ -349,7 +380,8 @@ def verify_backup(base):
     state = json.loads((backup / "state.json").read_text(encoding="utf-8"))
     originals, patched = state["original"], state["patched"]
     require(
-        set(originals) == set(patched) and set(originals) == set(FILES),
+        set(originals) == set(patched)
+        and set(originals) in (set(FILES), set(LEGACY_FILES)),
         "Invalid backup inventory",
     )
     require(
@@ -396,6 +428,9 @@ def restore(base):
     for rel in originals:
         (backup / rel).unlink()
     (backup / "state.json").unlink()
+    if set(originals) == set(FILES):
+        (backup / "content/vehicle/car").rmdir()
+
     for folder in (
         "vehicle/bus",
         "vehicle/truck",
@@ -498,9 +533,14 @@ def main():
         require(
             current == patched, "Partial installation. Use --restore first."
         )
+        require(
+            set(patched) == set(FILES),
+            "Older 1850 patch lacks private coaches. Run --restore, then "
+            "--apply with this script before playing pre-1900 saves.",
+        )
         print(
-            "1850 menu and seven starter models already installed and "
-            "verified."
+            "Verified the 1850 menu, seven starter models and three "
+            "private coaches."
         )
         return
 

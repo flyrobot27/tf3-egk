@@ -7,7 +7,7 @@ Tested on **Transport Fever 3 build 40444** for Linux 64-bit (Steam Build ID `26
 | Script | What it adds |
 | --- | --- |
 | [Additional map sizes](#additional-map-sizes) | Custom dimensions, automatic aspect ratios and optional town and industry limits |
-| [Restore the 1850 start year](#restore-the-1850-start-year) | Five earlier starting decades and seven horse-drawn vehicle models |
+| [Restore the 1850 start year](#restore-the-1850-start-year) | Five earlier starting decades, seven purchasable models and three private coaches |
 
 > [!IMPORTANT]
 > EGK modifies files in your Steam installation. Close the game before applying or restoring patches. Restore them before updating the game. Keep the backup folders until restoration succeeds.
@@ -150,16 +150,29 @@ python3 restore_1850_start_year.py --check
 python3 restore_1850_start_year.py --apply
 ```
 
+### Upgrading an existing 1850 installation
+
+Earlier EGK versions left private traffic without a vehicle before 1900. When a resident needed a car, the simulation could crash in `SimPersonSystem::GetRandomModelIdCar` with `!fileNames.empty()`. The updated script makes three horse-drawn coaches available to residents from 1850.
+
+Close TF3 and use the **updated** script for both commands. Leave the map-size patch installed if you applied it first.
+
+```sh
+python3 restore_1850_start_year.py --restore && python3 restore_1850_start_year.py --apply
+```
+
+### Vehicle availability
+
 The script moves the following models’ availability dates to 1850 and preserves their original retirement dates.
 
 | Service | Vehicles | Original introduction years |
 | --- | --- | --- |
+| Private traffic | Horse-drawn coaches `coach_01`, `coach_02`, `coach_03` | 1900 |
 | Road passengers | Droshky, American Post Coach | 1892, 1896 |
 | General freight | Small Horse Cart, Medium Horse Cart | 1885, 1893 |
 | Liquid freight | Barrel Horse Cart | 1907 |
 | Tram passengers and freight | Double Horse Tram, Double Horse Cargo Tram | 1890, 1890 |
 
-The patch changes the menu and vehicle definitions. Infrastructure and industry dates stay unchanged. The file checks verify the models’ availability dates. In-game purchasing still needs confirmation.
+Private coaches are used by residents and do not appear in the purchase menu. The patch changes the menu and vehicle definitions. Infrastructure and industry dates stay unchanged. The file checks verify the models’ availability dates. In-game purchasing still needs confirmation.
 
 To remove only this patch, run `python3 restore_1850_start_year.py --restore`. Any map-size patch installed first remains in place.
 
