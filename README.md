@@ -2,6 +2,8 @@
 
 EGK is a growing collection of standalone Python scripts for the Steam edition of Transport Fever 3. Use either tool on its own or combine them to start a large, sparsely populated map in 1850.
 
+Tested on **Transport Fever 3 build 40444** for Linux 64-bit (Steam Build ID `26643808`).
+
 | Script | What it adds |
 | --- | --- |
 | [Additional map sizes](#additional-map-sizes) | Custom dimensions, automatic aspect ratios and optional town and industry limits |
@@ -33,6 +35,10 @@ python3 restore_1850_start_year.py --apply
 ```
 
 Launch the game normally through Steam. Enable experimental map features, open New Game and check the selected size and year.
+
+[![New Game settings showing an XXL tropical map in 1:1 format, both density sliders set to Minimal, and a start year of 1860](docs/images/new-game-settings.png)](docs/images/new-game-settings.png)
+
+*With both scripts enabled and starting caps left blank, this preview shows 11 towns and 9 industries. Select the screenshot to view it at full resolution.*
 
 To remove both patches, close the game and run these commands in order.
 
