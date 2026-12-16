@@ -7,6 +7,7 @@
 
 Close TF3 before applying or restoring. After --apply, launch normally in
 Steam. --apply enables experimental map features in settings.lua by default.
+Use --disable-experimental-map-features to skip settings.lua entirely.
 Use --apply --density-only for density controls without custom sizes or
 profile changes. --check previews changes. The preference persists after
 --restore. The game files are
@@ -841,21 +842,28 @@ def main():
     features = parser.add_mutually_exclusive_group()
     features.add_argument("--enable-experimental-map-features", action="store_true",
                           help="Enable the profile setting alone for an existing installation")
-    features.add_argument("--density-only", "--disable-experimental-map-features", action="store_true",
+    features.add_argument("--disable-experimental-map-features", action="store_true",
+                          help="Skip settings.lua entirely. Keep custom sizes and any requested density controls.")
+    parser.add_argument("--density-only", action="store_true",
                           help="Install only density controls. Skip custom sizes and leave settings.lua unchanged.")
     parser.add_argument("--memory-limit", type=int, metavar="GiB", help="Sandbox only, override the dynamic budget")
     parser.add_argument("--low-density", action="store_true", help="Add lower density sliders and starting town/industry caps")
     args = parser.parse_args()
-    if (args.enable_experimental_map_features or args.density_only) and (args.restore or args.sandbox):
+    if args.enable_experimental_map_features and args.density_only:
+        parser.error("--density-only cannot enable experimental map features")
+    if (args.enable_experimental_map_features or args.disable_experimental_map_features
+            or args.density_only) and (args.restore or args.sandbox):
         parser.error("Profile and density-only options cannot accompany --restore or --sandbox")
     if args.density_only:
         args.low_density = True
     if args.memory_limit is not None and not args.sandbox:
         parser.error("--memory-limit only applies to --sandbox")
-    enable = not (args.restore or args.sandbox or args.density_only)
+    enable = not (args.restore or args.sandbox or args.density_only or args.disable_experimental_map_features)
     if args.steam_user and not (args.sandbox or enable):
         parser.error("--steam-user requires an operation that selects a Steam profile")
     base, steam = discover(args)
+    if args.disable_experimental_map_features and not args.density_only:
+        print("Skipping settings.lua. Custom sizes require experimental map features to be enabled in TF3.")
     if enable:
         change = experimental_settings(steam, args.steam_user)
         if args.enable_experimental_map_features and not args.apply and not args.check:

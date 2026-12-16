@@ -58,6 +58,14 @@ python3 additional_map_size.py --apply
 
 ### Experimental map features
 
+If you manage `settings.lua` yourself, use `--disable-experimental-map-features` to skip reading or modifying the file. This leaves the current setting intact. Custom map sizes still install, and you can add `--low-density` independently.
+
+```sh
+python3 additional_map_size.py --apply --disable-experimental-map-features
+```
+
+Make sure `experimentalMapFeatures` is already `true` for custom sizes to appear in New Game.
+
 If the map patch is already installed, run this command on its own. It also works with the 1850 patch installed.
 
 ```sh
@@ -94,7 +102,7 @@ Use `--apply --low-density` for custom map sizes and density controls together. 
 python3 additional_map_size.py --apply --density-only
 ```
 
-This skips `map_sizes.csv` and leaves both the stock map sizes and your existing experimental map setting unchanged. The alias `--disable-experimental-map-features` has the same effect. Neither option turns off a setting you already enabled.
+This skips `map_sizes.csv` and leaves both the stock map sizes and your existing experimental map setting unchanged.
 
 Under **New Game → Civilization**, Very sparse and Minimal use half and one quarter of the Sparse density respectively. Set starting town and industry caps independently. Leave a cap blank or enter `0` for unlimited. Press Enter or leave the field to refresh.
 
