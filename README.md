@@ -34,7 +34,7 @@ python3 additional_map_size.py --apply --low-density
 python3 restore_1850_start_year.py --apply
 ```
 
-Launch the game normally through Steam. Enable experimental map features, open New Game and check the selected size and year.
+Launch the game normally through Steam. Open New Game and check the selected size and year.
 
 [![New Game settings showing an XXL tropical map in 1:1 format, both density sliders set to Minimal, and a start year of 1860](docs/images/new-game-settings.png)](docs/images/new-game-settings.png)
 
@@ -49,12 +49,24 @@ python3 additional_map_size.py --restore
 
 ## Additional map sizes
 
-[additional_map_size.py](additional_map_size.py) reads [map_sizes.csv](map_sizes.csv) from the same directory. Enable **experimental map features** in the game to see the new presets.
+[additional_map_size.py](additional_map_size.py) reads [map_sizes.csv](map_sizes.csv) from the same directory. **By default, `--apply` enables experimental map features** so the new sizes appear in New Game. Close TF3 before applying the patch.
 
 ```sh
 python3 additional_map_size.py --check
 python3 additional_map_size.py --apply
 ```
+
+### Experimental map features
+
+If the map patch is already installed, run this command on its own. It also works with the 1850 patch installed.
+
+```sh
+python3 additional_map_size.py --enable-experimental-map-features
+```
+
+Both the standalone flag and the default installation set `experimentalMapFeatures = true` in `Steam/userdata/<account>/3493540/local/settings.lua`. EGK prints the selected path and saves a backup beside the file before changing it. If the setting is already enabled, EGK leaves the file alone. Use `--steam-user <numeric-folder>` to select a specific Steam profile.
+
+`--check` previews the setting change without writing to your profile. The preference stays enabled after `--restore`. To turn it off, close TF3 and set `experimentalMapFeatures = false` in the same file.
 
 ### Custom presets
 
@@ -76,7 +88,15 @@ The script calculates rectangular alternatives up to 1:5 while keeping the area 
 
 ### Optional density controls
 
-Use `python3 additional_map_size.py --apply --low-density` in place of the standard apply command. Under **New Game → Civilization**, Very sparse and Minimal use half and one quarter of the Sparse density respectively. Set starting town and industry caps independently. Leave a cap blank or enter `0` for unlimited. Press Enter or leave the field to refresh.
+Use `--apply --low-density` for custom map sizes and density controls together. For **density controls only**, run the following command.
+
+```sh
+python3 additional_map_size.py --apply --density-only
+```
+
+This skips `map_sizes.csv` and leaves both the stock map sizes and your existing experimental map setting unchanged. The alias `--disable-experimental-map-features` has the same effect. Neither option turns off a setting you already enabled.
+
+Under **New Game → Civilization**, Very sparse and Minimal use half and one quarter of the Sparse density respectively. Set starting town and industry caps independently. Leave a cap blank or enter `0` for unlimited. Press Enter or leave the field to refresh.
 
 Low caps can leave production chains incomplete. Industry Target Density controls subsequent spawning.
 

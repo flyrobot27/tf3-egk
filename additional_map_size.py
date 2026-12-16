@@ -6,7 +6,10 @@
   python3 additional_map_size.py --restore
 
 Close TF3 before applying or restoring. After --apply, launch normally in
-Steam. Enable experimental map features in TF3. The original files are
+Steam. --apply enables experimental map features in settings.lua by default.
+Use --apply --density-only for density controls without custom sizes or
+profile changes. --check previews changes. The preference persists after
+--restore. The game files are
 backed up under the game directory. Restore before changing flags, editing
 presets or updating the game. --check makes no installation changes.
 Use --game-dir to specify the folder containing base, or --steam-dir
@@ -263,15 +266,16 @@ def extend_menu(src, count, added, ratios):
             f"Map table contains a side outside the {MAX_KM} km limit")
     require(all(x*y <= MAX_AREA_TILES for x,y in zip(values[::2], values[1::2])),
             "Map table exceeds the engine area limit")
-    note = f"Reported engine limit {MAX_AREA_KM2:,} km². Maximum side {MAX_KM} km. Maximum ratio 1:5."
-    anchor = "table.insert(sChildren, content_card.ContentCard{"
-    src = once(src, anchor, f'''if newMapSelected and settingsAndTitle == settings[1] and activeModsParamsState:old()[""]["map.size"] > {count} then
-    table.insert(settingsChildren,builtin.TextView{{
-        meta = {{class = "font-scale-body"}},
-        text = "{note}",
-    }})
-end
-''' + anchor)
+    if added:
+        note = f"Reported engine limit {MAX_AREA_KM2:,} km². Maximum side {MAX_KM} km. Maximum ratio 1:5."
+        anchor = "table.insert(sChildren, content_card.ContentCard{"
+        src = once(src, anchor, f'''if newMapSelected and settingsAndTitle == settings[1] and activeModsParamsState:old()[""]["map.size"] > {count} then
+        table.insert(settingsChildren,builtin.TextView{{
+            meta = {{class = "font-scale-body"}},
+            text = "{note}",
+        }})
+    end
+    ''' + anchor)
     marker = f'log.message("Additional Map Sizes loaded ({count} stock, {len(added)} extra, {len(ratios)} formats)")\n'
     return marker + src[:start] + f"""local tiles : {{integer}} = {{{','.join(map(str, values))}}}
 local i = (size*{len(ratios)}+format)*2+1
@@ -546,12 +550,17 @@ def prepare(tmp, args, base, originals=None):
         menu = z.read(MENU).decode("utf-8")
     stock = [int(n) for n in re.findall(r"if format == 0 then return api.type.Vec2i.new\((\d+), \1\)", menu)]
     require(len(stock) == count, "Stock menu and tile table disagree")
-    print(f"Reported engine limit: {MAX_AREA_KM2:,} km². Side limit: {MAX_KM} km per side ({MAX_TILES} whole tiles, {MAX_TILES*TILE_KM:.3f} km).")
-    added = read_presets(CSV, sizes["values"], stock, ratios)
-    if not added:
-        print("No additional map sizes accepted.", file=sys.stderr)
-    require(added or args.low_density, "No changes to apply")
-    sizes["values"].extend(name for name, _ in added)
+    if args.density_only:
+        print("Density controls only. Keeping stock map sizes and the existing profile settings.")
+        added = []
+    else:
+        print(f"Reported engine limit: {MAX_AREA_KM2:,} km². Side limit: {MAX_KM} km per side ({MAX_TILES} whole tiles, {MAX_TILES*TILE_KM:.3f} km).")
+        added = read_presets(CSV, sizes["values"], stock, ratios)
+        if not added:
+            print("No additional map sizes accepted.", file=sys.stderr)
+        require(added or args.low_density, "No changes to apply")
+        sizes["values"].extend(name for name, _ in added)
+
     def patch_menu(src):
         result = extend_menu(src, count, added, ratios)
         return cap_menu(result) if args.low_density else result
@@ -680,7 +689,7 @@ def install(base, tmp, originals):
         restore(base)
         raise
     print(f"Installed and verified. Backups: {backup}")
-    print("Start TF3 through Steam with experimental map features enabled. No sandbox RAM limit.")
+
 
 
 def steam_user(steam, override):
@@ -704,6 +713,50 @@ def steam_user(steam, override):
         if len(recent) == 1 and recent[0] in profiles:
             return profiles[recent[0]]
     raise ValueError("Multiple TF3 profiles. Use --steam-user with the numeric userdata folder name.")
+
+
+def experimental_settings(steam, user):
+    path = steam_user(steam, user)/"settings.lua"
+    require(not path.is_symlink(), "Refusing to replace a linked settings.lua")
+    original = path.read_bytes()
+    pattern = rb"(?m)^[ \t]*experimentalMapFeatures[ \t]*=[ \t]*(true|false)(?=[ \t]*[,;}]|[ \t]*\r?$)"
+    matches = list(re.finditer(pattern, original))
+    require(len(matches) <= 1, f"Duplicate experimentalMapFeatures entries in {path}")
+    if matches:
+        start, end = matches[0].span(1)
+        updated = original[:start] + b"true" + original[end:]
+    else:
+        # Only insert into the game's standard data() table.
+        header = re.match(rb"(?:\xef\xbb\xbf)?\s*function\s+data\s*\(\s*\)\s*return\s*\{[ \t]*(\r?\n)", original)
+        require(header and b"experimentalMapFeatures" not in original,
+                f"Unrecognized settings format in {path}. Enable experimental map features manually.")
+        updated = (original[:header.end()] + b"\t\texperimentalMapFeatures = true," +
+                   header[1] + original[header.end():])
+    if updated == original:
+        print(f"Experimental map features already enabled in {path}. No settings changes needed.")
+        return None
+    print(f"Experimental map features are off or unset in {path}.")
+    return path, original, updated
+
+
+def enable_experimental(change):
+    if change is None:
+        return
+    path, original, updated = change
+    ensure_closed()
+    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+        temp = Path(folder)/"settings.lua"
+        temp.write_bytes(updated)
+        shutil.copymode(path, temp)
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix="settings.lua.egk-",
+                                         suffix=".bak", delete=False) as backup:
+            backup.write(original)
+        require(Path(backup.name).read_bytes() == original, "Settings backup verification failed")
+        print(f"Settings backup saved to {backup.name}")
+        require(not path.is_symlink() and path.read_bytes() == original,
+                "Settings changed during preparation. Close TF3 and retry.")
+        temp.replace(path)
+    print(f"Enabled experimental map features in {path}. This preference persists after --restore.")
 
 
 def sandbox_profile(local):
@@ -779,18 +832,39 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Verify temporary copies only (default)")
-    mode.add_argument("--apply", action="store_true", help="Patch the Steam installation until --restore")
+    mode.add_argument("--apply", action="store_true", help="Install the patch and enable experimental map features by default")
     mode.add_argument("--restore", action="store_true", help="Restore verified originals without launching")
     mode.add_argument("--sandbox", action="store_true", help="Run an isolated Linux session instead")
     parser.add_argument("--game-dir", type=Path, help="TF3 installation directory")
     parser.add_argument("--steam-dir", type=Path, help="Steam client directory containing steamapps")
-    parser.add_argument("--steam-user", help="Sandbox only, numeric userdata folder")
+    parser.add_argument("--steam-user", help="Numeric Steam userdata folder for profile selection")
+    features = parser.add_mutually_exclusive_group()
+    features.add_argument("--enable-experimental-map-features", action="store_true",
+                          help="Enable the profile setting alone for an existing installation")
+    features.add_argument("--density-only", "--disable-experimental-map-features", action="store_true",
+                          help="Install only density controls. Skip custom sizes and leave settings.lua unchanged.")
     parser.add_argument("--memory-limit", type=int, metavar="GiB", help="Sandbox only, override the dynamic budget")
     parser.add_argument("--low-density", action="store_true", help="Add lower density sliders and starting town/industry caps")
     args = parser.parse_args()
-    if not args.sandbox and (args.memory_limit is not None or args.steam_user):
-        parser.error("--memory-limit and --steam-user only apply to --sandbox")
+    if (args.enable_experimental_map_features or args.density_only) and (args.restore or args.sandbox):
+        parser.error("Profile and density-only options cannot accompany --restore or --sandbox")
+    if args.density_only:
+        args.low_density = True
+    if args.memory_limit is not None and not args.sandbox:
+        parser.error("--memory-limit only applies to --sandbox")
+    enable = not (args.restore or args.sandbox or args.density_only)
+    if args.steam_user and not (args.sandbox or enable):
+        parser.error("--steam-user requires an operation that selects a Steam profile")
     base, steam = discover(args)
+    if enable:
+        change = experimental_settings(steam, args.steam_user)
+        if args.enable_experimental_map_features and not args.apply and not args.check:
+            if args.low_density:
+                parser.error("Include --apply or --check when combining the profile change with --low-density")
+            enable_experimental(change)
+            return 0
+        if not args.apply and change:
+            print("Check only. Would back up settings.lua and set experimentalMapFeatures = true.")
     year_backup = base.parent/".restore-1850-backup"
     if year_backup.exists():
         require(not (args.apply or args.restore or args.sandbox),
@@ -813,6 +887,13 @@ def main():
         archives = prepare(tmp, args, base, check_originals)
         if args.apply:
             install(base, tmp, originals)
+            if enable:
+                try:
+                    enable_experimental(change)
+                except (ValueError, OSError):
+                    print("Map patch installed. Retry --enable-experimental-map-features alone after resolving the error.", file=sys.stderr)
+                    raise
+            print("Launch normally through Steam. No sandbox RAM limit.")
         elif args.sandbox:
             return subprocess.run(launch_command(tmp, archives, base, steam, args)).returncode
         elif check_originals:
