@@ -1,0 +1,72 @@
+name: Windows launcher
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    tags: ['v*-beta.*']
+    paths:
+      - '*.py'
+      - map_sizes.csv
+      - .github/workflows/windows.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Test the launcher on a simulated Steam installation
+        run: python -m unittest -v test_launcher
+      - name: Package the standalone Windows executable
+        run: |
+          python -m pip install pyinstaller==6.22.3
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name TF3-EGK --add-data "map_sizes.csv:." launcher.py
+      - name: Test the packaged GUI without a game installation
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path dist/TF3-EGK.exe).Path
+          $app = Start-Process -FilePath $exe -ArgumentList '--self-test' -WorkingDirectory $env:RUNNER_TEMP -PassThru
+          if (!$app.WaitForExit(120000)) { throw 'Self-test timed out' }
+          if ($app.ExitCode -ne 0) { throw "Self-test failed ($($app.ExitCode))" }
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  TF3-EGK.exe" | Set-Content dist/SHA256.txt -Encoding ascii
+          "TF3-EGK.exe SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: TF3-EGK-Windows-x64
+          path: |
+            dist/TF3-EGK.exe
+            dist/SHA256.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  prerelease:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: TF3-EGK-Windows-x64
+      - name: Publish the tested executable as a prerelease asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          sha256sum --check SHA256.txt
+          gh release create "$TAG" TF3-EGK.exe SHA256.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
+            --title "EGK $TAG — Windows launcher test" \
+            --notes "Download TF3-EGK.exe for Windows x64. Python is included. This test build is unsigned. Click Run self-test to try it without TF3. The packaged launcher passed synthetic tests on Windows. Compatibility with a Windows installation of TF3 still needs confirmation. Close TF3 before applying or restoring patches."

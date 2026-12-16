@@ -12,7 +12,39 @@ Tested on **Transport Fever 3 build 40444** for Linux 64-bit (Steam Build ID `26
 > [!IMPORTANT]
 > EGK modifies files in your Steam installation. Close the game before applying or restoring patches. Restore them before updating the game. Keep the backup folders until restoration succeeds.
 
+## Windows launcher (test build)
+
+Download **TF3-EGK.exe** from the [Windows prerelease on GitHub](https://github.com/flyrobot27/tf3-egk/releases). The standalone Windows x64 executable includes Python, both patches and the default map sizes. It is unsigned. The source ZIP does not contain the executable.
+
+**Testing without TF3?** Open the launcher and click **Run self-test**. EGK creates a temporary Steam library with synthetic files, applies both patches, verifies their backups and checks that restoration recovers the original bytes. It leaves your Steam profile and real game files alone. This checks the launcher and packaging. A Windows TF3 installation is still needed to confirm game compatibility.
+
+1. Close TF3. Confirm the detected game folder or browse to the folder containing `base`. Use **Steam options** to specify the Steam client or numeric userdata folder if needed.
+2. Choose your patches and click **Check**. Review the log before clicking **Apply**. To keep your existing `settings.lua` untouched, clear **Enable experimental maps**.
+3. Click **Launch via Steam** to play. Launching never applies patches automatically.
+
+Select the relevant patches and click **Restore** before changing installed options or updating TF3. The launcher restores the year patch first. Map sizes and density controls share a backup and restore together. The experimental map preference persists after restoration.
+
+To customize the presets, put a copy of [map_sizes.csv](map_sizes.csv) beside the executable. Delete that copy to return to the bundled presets on the next installation.
+
+<details>
+<summary>Build the launcher locally on Windows</summary>
+
+With 64-bit Python 3.12 and Tk installed, run these commands in PowerShell from the source folder.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3
+.\.venv\Scripts\python.exe -m unittest -v test_launcher
+.\.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --onefile --windowed --name TF3-EGK --add-data "map_sizes.csv:." launcher.py
+```
+
+Open `dist\TF3-EGK.exe` and run the self-test. The [Windows workflow](.github/workflows/windows.yml) builds the same executable and tests it on a Windows runner. Only beta tags such as `v0.4-beta.1` publish a prerelease with the executable and its SHA-256 checksum.
+
+</details>
+
 ## TL;DR
+
+### Command line
 
 **Larger maps, lower density controls and an 1850 start** — Close TF3 and open a terminal in the EGK folder. With Python 3.9 or newer and neither patch installed, paste this command to apply both in order.
 

@@ -802,7 +802,7 @@ end
     )
 
 
-def prepare(tmp, args, base, originals=None):
+def prepare(tmp, args, base, originals=None, presets=CSV):
     """Stage and verify the requested game changes."""
 
     # --check can also preview new CSV settings against an installed
@@ -864,7 +864,7 @@ def prepare(tmp, args, base, originals=None):
             f"{MAX_KM} km per side ({MAX_TILES} whole tiles, "
             f"{MAX_TILES * TILE_KM:.3f} km)."
         )
-        added = read_presets(CSV, sizes["values"], stock, ratios)
+        added = read_presets(presets, sizes["values"], stock, ratios)
 
         if not added:
             print("No additional map sizes accepted.", file=sys.stderr)
@@ -933,8 +933,10 @@ def prepare(tmp, args, base, originals=None):
 def ensure_closed():
     """Require Transport Fever 3 to be closed before patching."""
     if os.name == "nt":
+        tasklist = Path(os.environ["SystemRoot"]) / "System32/tasklist.exe"
         tasks = subprocess.check_output(
-            ["tasklist", "/FO", "CSV", "/NH"]
+            [str(tasklist), "/FO", "CSV", "/NH"],
+            creationflags=subprocess.CREATE_NO_WINDOW,
         ).lower()
         running = b"transportfever3.exe" in tasks
     elif Path("/proc/self/exe").exists():
@@ -1408,7 +1410,7 @@ def launch_command(tmp, archives, base, steam, args):
     return cmd
 
 
-def main():
+def main(argv=None, *, presets=CSV):
     """Parse the command line and run the selected operation."""
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -1485,7 +1487,7 @@ def main():
         help="Add lower density sliders and starting town/industry caps",
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.enable_experimental_map_features and args.density_only:
         parser.error("--density-only cannot enable experimental map features")
     if (
@@ -1585,7 +1587,7 @@ def main():
         prefix="tf3-sizes-", dir=base.parent if args.apply else None
     ) as folder:
         tmp = Path(folder).resolve()
-        archives = prepare(tmp, args, base, check_originals)
+        archives = prepare(tmp, args, base, check_originals, presets)
 
         if args.apply:
             install(base, tmp, originals)

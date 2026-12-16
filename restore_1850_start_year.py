@@ -332,8 +332,10 @@ def prepare(base, tmp):
 def ensure_closed():
     """Require Transport Fever 3 to be closed before patching."""
     if os.name == "nt":
+        tasklist = Path(os.environ["SystemRoot"]) / "System32/tasklist.exe"
         tasks = subprocess.check_output(
-            ["tasklist", "/FO", "CSV", "/NH"]
+            [str(tasklist), "/FO", "CSV", "/NH"],
+            creationflags=subprocess.CREATE_NO_WINDOW,
         ).lower()
         running = b"transportfever3.exe" in tasks
     elif Path("/proc/self/exe").exists():
@@ -493,7 +495,7 @@ def install(base, tmp, originals):
     print("Start TF3 through Steam and select 1850 in New Game.")
 
 
-def main():
+def main(argv=None):
     """Parse the command line and run the selected operation."""
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -521,7 +523,7 @@ def main():
         help="Steam client directory containing steamapps",
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     base, _ = discover(args)
 
     if args.restore:
