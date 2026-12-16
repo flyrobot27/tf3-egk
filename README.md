@@ -12,6 +12,33 @@ Tested on **Transport Fever 3 build 40444** for Linux 64-bit (Steam Build ID `26
 > [!IMPORTANT]
 > EGK modifies files in your Steam installation. Close the game before applying or restoring patches. Restore them before updating the game. Keep the backup folders until restoration succeeds.
 
+## TL;DR
+
+**Larger maps, lower density controls and an 1850 start** — Close TF3 and open a terminal in the EGK folder. With Python 3.9 or newer and neither patch installed, paste this command to apply both in order.
+
+```sh
+python3 additional_map_size.py --apply --low-density && python3 restore_1850_start_year.py --apply
+```
+
+Launch TF3 through Steam and open **New Game**. Choose **XXL**, set town and industry density to **Minimal**, then select **1850**. The scripts unlock these choices and leave the selections to you.
+
+**For a smaller setup**, choose one of these commands instead.
+
+| What you want | Command |
+| --- | --- |
+| Larger maps only | `python3 additional_map_size.py --apply` |
+| Larger maps with lower density options and starting caps | `python3 additional_map_size.py --apply --low-density` |
+| Density options and caps with stock map sizes | `python3 additional_map_size.py --apply --density-only` |
+| Earlier start years and horse-drawn vehicles only | `python3 restore_1850_start_year.py --apply` |
+
+Larger maps enable experimental map features by default. If you already enabled them and want EGK to leave `settings.lua` untouched, add `--disable-experimental-map-features` to the map command.
+
+**To undo both patches**, close TF3 and restore them in reverse order. The experimental map preference stays enabled.
+
+```sh
+python3 restore_1850_start_year.py --restore && python3 additional_map_size.py --restore
+```
+
 ## Getting started
 
 Download the repository and open a terminal in the folder containing the scripts. You need **Python 3.9 or newer** and write access to the game directory. Both scripts use only the Python standard library. On Windows, you can replace `python3` with `py -3`.
