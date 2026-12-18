@@ -3,6 +3,7 @@
 
   python3 additional_map_size.py --check --low-density
   python3 additional_map_size.py --apply --low-density
+  python3 additional_map_size.py --repatch --low-density
   python3 additional_map_size.py --restore
 
 Close TF3 before applying or restoring. After --apply, launch normally
@@ -11,8 +12,8 @@ default. Use --disable-experimental-map-features to skip settings.lua
 entirely. Use --apply --density-only for density controls without custom
 sizes or profile changes. --check previews changes. The preference
 persists after --restore. The game files are backed up under the game
-directory. Restore before changing flags, editing presets or updating
-the game. --check makes no installation changes. Use --game-dir to
+directory. After Steam updates, use --repatch with the same options.
+This includes any installed 1850 patch. Use --game-dir to
 specify the folder containing base, or --steam-dir to specify the Steam
 client folder. --sandbox is an optional Linux launch with isolated
 saves, no mod.io and a separate RAM budget. Steam may keep showing TF3
@@ -973,8 +974,8 @@ def file_hashes(base, files):
     return hashes
 
 
-def verify_backup(base):
-    """Verify backups and return original, patched and live hashes."""
+def read_backup(base):
+    """Validate the saved inventory independently of live game files."""
     backup = base.parent / BACKUP
     require(
         backup.is_dir() and not backup.is_symlink(),
@@ -992,6 +993,12 @@ def verify_backup(base):
         file_hashes(backup, originals) == originals,
         "Backup damaged. No files restored.",
     )
+    return originals, patched
+
+
+def verify_backup(base):
+    """Verify backups and return original, patched and live hashes."""
+    originals, patched = read_backup(base)
     current = file_hashes(base, originals)
     # During --check only, verify both layers of the shared menu
     # archive.
@@ -1418,6 +1425,11 @@ def main(argv=None, *, presets=CSV):
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
+        "--repatch",
+        action="store_true",
+        help="Rebuild installed patches after a Steam update",
+    )
+    mode.add_argument(
         "--check",
         action="store_true",
         help="Verify temporary copies only (default)",
@@ -1488,6 +1500,7 @@ def main(argv=None, *, presets=CSV):
     )
 
     args = parser.parse_args(argv)
+    args.apply = args.apply or args.repatch
     if args.enable_experimental_map_features and args.density_only:
         parser.error("--density-only cannot enable experimental map features")
     if (
@@ -1546,6 +1559,14 @@ def main(argv=None, *, presets=CSV):
                 "Check only. Would back up settings.lua and set "
                 "experimentalMapFeatures = true."
             )
+
+    if args.repatch:
+        from repatch import repatch
+
+        repatch(base, args, presets)
+        if enable:
+            enable_experimental(change)
+        return 0
 
     year_backup = base.parent / ".restore-1850-backup"
     if year_backup.exists():

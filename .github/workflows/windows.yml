@@ -69,4 +69,4 @@ jobs:
           gh release create "$TAG" TF3-EGK.exe SHA256.txt \
             --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
             --title "EGK $TAG — Windows launcher test" \
-            --notes "Download TF3-EGK.exe for Windows x64. Python is included. This test build is unsigned. Click Run self-test to try it without TF3. The packaged launcher passed synthetic tests on Windows. Compatibility with a Windows installation of TF3 still needs confirmation. Close TF3 before applying or restoring patches."
+            --notes "Download TF3-EGK.exe for Windows x64. Python is included. This test build is unsigned. After a Steam update, select all installed patches and click Repatch. Repatch and restore passed on copies of Linux build 40464 (Steam 27439096). Click Run self-test to try it without TF3. The packaged launcher passed synthetic tests on Windows. Compatibility with a Windows installation of TF3 still needs confirmation. Close TF3 before applying or restoring patches."

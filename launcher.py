@@ -65,7 +65,7 @@ class Selection:
                 maps.main(paths + ["--restore"])
             return
 
-        if action not in ("check", "apply"):
+        if action not in ("check", "apply", "repatch"):
             raise ValueError("Unknown action.")
         if action == "apply":
             if use_maps and have_year:
@@ -89,6 +89,18 @@ class Selection:
             print(f"Presets: {presets_file()}")
         elif self.density:
             options.append("--density-only")
+
+        if action == "repatch":
+            if (use_maps, self.early) != (have_maps, have_year):
+                raise ValueError(
+                    "Select all installed patches for Repatch. Use Apply "
+                    "for new patches."
+                )
+            if use_maps:
+                maps.main(options + ["--repatch"], presets=presets_file())
+            else:
+                years.main(paths + ["--repatch"])
+            return
 
         # Check both sets of files before writing either patch.
         if use_maps:
@@ -175,6 +187,7 @@ class Launcher:
         for label, action in [
             ("Check", "check"),
             ("Apply", "apply"),
+            ("Repatch", "repatch"),
             ("Restore", "restore"),
         ]:
             self.button(actions, label, lambda a=action: self.start(a))
@@ -288,8 +301,13 @@ class Launcher:
         if action != "test" and not self.game.get().strip():
             messagebox.showinfo("Select TF3", "Choose a game folder first.")
             return
-        if action in ("apply", "restore"):
+        if action in ("apply", "restore", "repatch"):
             notice = "Close TF3 first. EGK verifies backups before restoring."
+            if action == "repatch":
+                notice += (
+                    "\nOnly continue after Steam has finished updating. "
+                    "Changed files become the new restore baseline."
+                )
             if action == "restore":
                 notice += (
                     "\nMap sizes and density restore together. The Steam "
@@ -332,6 +350,7 @@ class Launcher:
                     "check": "Check passed",
                     "apply": "Applied",
                     "restore": "Restored",
+                    "repatch": "Repatched",
                 }[action]
             except (Exception, SystemExit) as exc:
                 result = "Operation stopped"

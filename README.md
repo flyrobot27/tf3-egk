@@ -2,7 +2,7 @@
 
 EGK is a growing collection of standalone Python scripts for the Steam edition of Transport Fever 3. Use either tool on its own or combine them to start a large, sparsely populated map in 1850.
 
-Tested on **Transport Fever 3 build 40444** for Linux 64-bit (Steam Build ID `26643808`).
+Verified on copies of **Transport Fever 3 build 40464** for Linux 64-bit (Steam Build ID `27439096`). Both patches passed file checks, repatching and restoration after a partial Steam update. In-game behavior and a real Windows installation remain unverified.
 
 | Script | What it adds |
 | --- | --- |
@@ -10,7 +10,7 @@ Tested on **Transport Fever 3 build 40444** for Linux 64-bit (Steam Build ID `26
 | [Restore the 1850 start year](#restore-the-1850-start-year) | Five earlier starting decades, seven purchasable models and three private coaches |
 
 > [!IMPORTANT]
-> EGK modifies files in your Steam installation. Close the game before applying or restoring patches. Restore them before updating the game. Keep the backup folders until restoration succeeds.
+> EGK modifies files in your Steam installation. Close the game before applying or restoring patches. Keep the backup folders. If Steam has already updated a patched game, see [Repatch after a Steam update](#repatch-after-a-steam-update).
 
 ## Windows launcher (test build)
 
@@ -22,7 +22,7 @@ Download **TF3-EGK.exe** from the [Windows prerelease on GitHub](https://github.
 2. Choose your patches and click **Check**. Review the log before clicking **Apply**. To keep your existing `settings.lua` untouched, clear **Enable experimental maps**.
 3. Click **Launch via Steam** to play. Launching never applies patches automatically.
 
-Select the relevant patches and click **Restore** before changing installed options or updating TF3. The launcher restores the year patch first. Map sizes and density controls share a backup and restore together. The experimental map preference persists after restoration.
+After a Steam update, select all previously installed patches and click **Repatch**. Use **Restore** to remove patches. The launcher restores the year patch first. Map sizes and density controls share a backup and restore together. The experimental map preference persists after restoration.
 
 To customize the presets, put a copy of [map_sizes.csv](map_sizes.csv) beside the executable. Delete that copy to return to the bundled presets on the next installation.
 
@@ -38,7 +38,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --onefile --windowed --name TF3-EGK --add-data "map_sizes.csv:." launcher.py
 ```
 
-Open `dist\TF3-EGK.exe` and run the self-test. The [Windows workflow](.github/workflows/windows.yml) builds the same executable and tests it on a Windows runner. Only beta tags such as `v0.4-beta.1` publish a prerelease with the executable and its SHA-256 checksum.
+Open `dist\TF3-EGK.exe` and run the self-test. The [Windows workflow](.github/workflows/windows.yml) builds the same executable and tests it on a Windows runner. Only beta tags such as `v0.4-beta.2` publish a prerelease with the executable and its SHA-256 checksum.
 
 </details>
 
@@ -64,6 +64,12 @@ Launch TF3 through Steam and open **New Game**. Choose **XXL**, set town and ind
 | Earlier start years and horse-drawn vehicles only | `python3 restore_1850_start_year.py --apply` |
 
 Larger maps enable experimental map features by default. If you already enabled them and want EGK to leave `settings.lua` untouched, add `--disable-experimental-map-features` to the map command.
+
+**After a Steam update** with the combined setup above, run this single command. It includes the installed 1850 patch.
+
+```sh
+python3 additional_map_size.py --repatch --low-density
+```
 
 **To undo both patches**, close TF3 and restore them in reverse order. The experimental map preference stays enabled.
 
@@ -207,6 +213,23 @@ The script moves the following models’ availability dates to 1850 and preserve
 Private coaches are used by residents and do not appear in the purchase menu. The patch changes the menu and vehicle definitions. Infrastructure and industry dates stay unchanged. The file checks verify the models’ availability dates. In-game purchasing still needs confirmation.
 
 To remove only this patch, run `python3 restore_1850_start_year.py --restore`. Any map-size patch installed first remains in place.
+
+## Repatch after a Steam update
+
+Wait for Steam to finish updating, close TF3 and keep the existing EGK backups. Download the complete EGK source folder, including `repatch.py` and both scripts, or use **Repatch** in the Windows launcher. For a fresh installation without backups, use **Apply**.
+
+| Installed setup | Command |
+| --- | --- |
+| Larger maps | `python3 additional_map_size.py --repatch` |
+| Larger maps with density controls and caps | `python3 additional_map_size.py --repatch --low-density` |
+| Density controls with stock sizes | `python3 additional_map_size.py --repatch --density-only` |
+| 1850 alone | `python3 restore_1850_start_year.py --repatch` |
+
+Any map command above automatically reapplies 1850 if its backup exists. The two patches share the game menu, so run the map command once. Repeat your desired map options and use the same CSV. Omitting `--low-density` selects larger maps alone. Add `--disable-experimental-map-features` to skip editing the Steam profile.
+
+EGK checks the old backups, removes known patch layers on temporary copies, then rebuilds the selected patches. Files that Steam replaced become the new restore targets. EGK checks file structure but cannot distinguish a Steam update from a compatible third-party edit. Only use this mode after a known update. Allow several GB of free space in the game folder.
+
+If validation fails, keep the backups and check the reported error. Avoid copying an old menu archive over a newer build.
 
 ## Backups and recovery
 

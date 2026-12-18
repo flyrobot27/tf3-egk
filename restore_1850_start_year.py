@@ -7,11 +7,12 @@ The default for a fresh configuration remains 1900.
 
   python3 restore_1850_start_year.py --check
   python3 restore_1850_start_year.py --apply
+  python3 restore_1850_start_year.py --repatch
   python3 restore_1850_start_year.py --restore
 
 For combined use, install additional_map_size.py first and restore this
-patch first. Restore both before game updates. Launch normally via
-Steam.
+patch first. After a Steam update, use the map script with --repatch
+for combined installations, or this script for 1850 alone.
 """
 
 import argparse
@@ -372,8 +373,8 @@ def file_hashes(base, files):
     return hashes
 
 
-def verify_backup(base):
-    """Verify backups and return original, patched and live hashes."""
+def read_backup(base):
+    """Validate the saved inventory independently of live game files."""
     backup = base.parent / BACKUP
     require(
         backup.is_dir() and not backup.is_symlink(),
@@ -390,6 +391,12 @@ def verify_backup(base):
         file_hashes(backup, originals) == originals,
         "Backup damaged. No files restored.",
     )
+    return originals, patched
+
+
+def verify_backup(base):
+    """Verify backups and return original, patched and live hashes."""
+    originals, patched = read_backup(base)
     current = file_hashes(base, originals)
 
     for rel, value in current.items():
@@ -503,6 +510,11 @@ def main(argv=None):
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
+        "--repatch",
+        action="store_true",
+        help="Rebuild installed patches after a Steam update",
+    )
+    mode.add_argument(
         "--check",
         action="store_true",
         help="Verify temporary copies or the installed patch (default)",
@@ -525,6 +537,12 @@ def main(argv=None):
 
     args = parser.parse_args(argv)
     base, _ = discover(args)
+
+    if args.repatch:
+        from repatch import repatch
+
+        repatch(base)
+        return
 
     if args.restore:
         restore(base)

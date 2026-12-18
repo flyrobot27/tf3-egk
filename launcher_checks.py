@@ -131,6 +131,11 @@ def self_test():
         sizes = next(p["values"] for p in params if p["key"] == "map.size")
         if "XXL" not in sizes or b"= true" not in profile.read_bytes():
             raise ValueError("The demo map or profile was not updated.")
+        # Simulate a Steam update replacing only the menu archive.
+        gui = game / maps.BACKUP / years.GUI
+        (base / years.GUI).write_bytes(gui.read_bytes() + b"update")
+        original[years.GUI] = maps.digest(base / years.GUI)
+        maps.main(paths + ["--repatch", "--low-density"])
         years.main(paths + ["--check"])
         maps.main(paths + ["--check", "--low-density"])
         years.main(paths + ["--restore"])

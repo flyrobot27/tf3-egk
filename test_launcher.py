@@ -4,6 +4,7 @@ import contextlib
 import io
 import tempfile
 import unittest
+import zipfile
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
@@ -26,6 +27,11 @@ class LauncherTests(unittest.TestCase):
         self.options = Selection(
             game, True, True, True, True, steam=str(steam)
         )
+        # The fixture cannot affect an active Steam installation.
+        for tool in (maps, years):
+            guard = patch.object(tool, "ensure_closed")
+            guard.start()
+            self.addCleanup(guard.stop)
         self.base = game / "base"
         self.original = maps.file_hashes(
             self.base, set(maps.FILES) | set(years.FILES)
@@ -67,6 +73,77 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(self.profile.read_bytes(), self.settings)
             options.run("restore")
             self.verify_files()
+
+    def test_update(self):
+        """An updated shared menu must survive both layers and restoration."""
+        self.options.run("apply")
+        gui = self.base / years.GUI
+        backup = self.options.game / maps.BACKUP / years.GUI
+        gui.write_bytes(backup.read_bytes() + b"updated")
+        self.original[years.GUI] = maps.digest(gui)
+        with self.assertRaises(ValueError):
+            self.options.run("restore")
+        self.options.run("repatch")
+        self.options.run("check")
+        self.options.run("restore")
+        self.verify_files()
+
+    def test_repatch_individual(self):
+        """Handle unchanged year-only, map-only and density-only installs."""
+        for options in [
+            replace(self.options, early=False, density=False),
+            replace(self.options, early=False, sizes=False),
+            replace(self.options, sizes=False, density=False),
+        ]:
+            options.run("apply")
+            options.run("repatch")
+            options.run("restore")
+            self.verify_files()
+
+    def test_repatch_rejects_damage(self):
+        """A damaged backup or incompatible vehicle must stop publication."""
+        self.options.run("apply")
+        for path in [
+            self.base / "content/vehicle/car/coach_01.zip",
+            self.options.game / maps.BACKUP / "mod.json",
+        ]:
+            data = path.read_bytes()
+            path.write_bytes(b"damaged")
+            before = maps.file_hashes(self.base, self.original)
+            with self.assertRaises((ValueError, zipfile.BadZipFile)):
+                self.options.run("repatch")
+            self.assertEqual(maps.file_hashes(self.base, before), before)
+            self.assertEqual(path.read_bytes(), b"damaged")
+            path.write_bytes(data)
+        self.options.run("restore")
+        self.verify_files()
+
+    def test_rollback(self):
+        """A locked menu during publication must undo earlier swaps."""
+        self.options.run("apply")
+        gui = self.base / years.GUI
+        backup = self.options.game / maps.BACKUP / years.GUI
+        gui.write_bytes(backup.read_bytes() + b"updated")
+        before = maps.file_hashes(self.base, self.original)
+        rename = Path.rename
+        failed = False
+
+        def fail_once(source, dest):
+            nonlocal failed
+            if dest == gui and not failed:
+                failed = True
+                raise PermissionError("locked")
+            return rename(source, dest)
+
+        with patch.object(Path, "rename", fail_once):
+            with self.assertRaises(PermissionError):
+                self.options.run("repatch")
+        self.assertTrue(failed)
+        self.assertEqual(maps.file_hashes(self.base, before), before)
+        gui.write_bytes(backup.read_bytes())
+        self.options.run("repatch")
+        self.options.run("restore")
+        self.verify_files()
 
     def test_game_running(self):
         """A running game must stop installation before any writing."""
